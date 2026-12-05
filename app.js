@@ -15,8 +15,8 @@ function label(ticket) {
 }
 
 function record(message) {
-  state.events.unshift('Min ' + state.minute + ' · ' + message);
-  state.events.length = Math.min(6, state.events.length);
+  state.events.unshift({minute:state.minute,message});
+  state.events.length = Math.min(8, state.events.length);
 }
 
 function reset() {
@@ -29,12 +29,13 @@ function reset() {
 
 function advance() {
   const calls = [];
-  state.desks = [];
+
   const capacity = state.mode === 'open' ? 2 : 1;
   for (let desk = 1; desk <= capacity && state.queue.length; desk++) {
     const ticket = state.queue.shift();
     const client = state.tickets[ticket - 1];
     state.desks[desk - 1] = label(ticket);
+    if (capacity === 2) state.usedSupport = true;
     client.desk = desk;
     client.wait = state.minute - client.arrival;
     calls.push(label(ticket) + ' → caja ' + desk);
@@ -44,9 +45,9 @@ function advance() {
     client.reference = state.minute - client.arrival;
   }
   state.call = calls.join(' · ') || 'Fila vacía en esta ronda.';
-  record(state.call);
   state.minute++;
-  if (!state.queue.length && !state.baseline.length) stopAuto();
+  for (const message of calls.length ? calls : ['No había clientes por atender']) record(message);
+
   render();
 }
 
@@ -57,7 +58,8 @@ function render() {
   el('count').textContent = size;
   el('tickets').replaceChildren(...state.queue.slice(0,8).map(ticket => {
     const chip = document.createElement('span');
-    chip.textContent = label(ticket);
+    chip.title = label(ticket);
+    chip.setAttribute('aria-label',label(ticket));
     return chip;
   }));
   el('upcoming').textContent = size ? label(state.queue[0]) : 'Fila vacía';
@@ -75,21 +77,30 @@ function render() {
   const mean = (list, key) => list.reduce((sum,c) => sum + c[key], 0) / list.length;
   const fmt = n => n.toLocaleString('es-PE',{maximumFractionDigits:1}) + ' min';
   el('served').textContent = served.length;
-  el('avg').textContent = paired.length ? fmt(mean(paired,'wait')) : '—';
+  el('avg').textContent = state.usedSupport && paired.length ? fmt(mean(paired,'wait')) : '—';
   const reference = mean(paired,'reference');
   el('base').textContent = paired.length ? fmt(reference) : '—';
-  el('comparison').textContent = reference > 0
+  el('comparison').textContent = state.usedSupport && reference > 0
     ? 'Reducción simulada: ' + Math.round(100 * (1 - mean(paired,'wait') / reference)) + ' % · Comparación de ' + paired.length + ' turnos atendidos en ambos escenarios.'
     : 'Avanza más rondas para comparar turnos con espera en ambos escenarios.';
-  el('log').replaceChildren(...state.events.map(message => {
+  el('minute').textContent = el('timerCount').textContent = state.minute;
+  el('badge').textContent = size + ' en fila';
+  el('tag1').textContent = state.desks[0] ? 'Último llamado' : 'Abierta';
+  el('tag2').textContent = open ? (state.desks[1] ? 'Último llamado' : 'Abierta') : '';
+  el('events').textContent = state.events.length + ' eventos';
+  el('log').replaceChildren(...state.events.map(({message,minute}) => {
     const item = document.createElement('li');
     item.textContent = message;
+    const stamp = document.createElement('time');
+    stamp.textContent = 'Min ' + minute;
+    item.append(stamp);
     return item;
   }));
 }
 el('arrival').onclick = () => {record('Llegó el turno ' + label(arrive())); render();};
 el('support').onclick = () => {
   if (state.mode === 'closed' && state.queue.length < 4) return;
+  if (state.mode === 'open') state.desks[1] = null;
   state.mode = {closed:'pending',pending:'open',open:'closed'}[state.mode];
   record({pending:'El cajero solicitó apoyo.',open:'El colaborador abrió la caja 2.',closed:'El colaborador finalizó el refuerzo.'}[state.mode]);
   render();
@@ -103,7 +114,7 @@ function stopAuto() {
 }
 el('auto').onclick = () => {
   if (timer) return stopAuto();
-  if (!state.queue.length && !state.baseline.length) return;
+
   timer = setInterval(advance, 1500);
   el('auto').textContent = 'Pausar automático';
 };
