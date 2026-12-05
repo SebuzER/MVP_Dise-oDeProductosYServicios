@@ -1,21 +1,11 @@
-<!doctype html>
-<html lang="es-PE">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tambo+ · Sin colas</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#fbf7eb;color:#361542;font-family:Inter,system-ui,sans-serif}header{background:#45125a;color:white;padding:16px max(5vw,20px);display:flex;align-items:center;justify-content:space-between}header strong{font-size:32px;letter-spacing:-2px;color:#ffd92e}main{max-width:980px;margin:auto;padding:clamp(22px,5vw,60px) 20px}h1{font-size:clamp(38px,7vw,74px);letter-spacing:-.065em;margin:0 0 24px;line-height:1}.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}.panel{border:2px solid #45125a;border-radius:20px;background:white;padding:clamp(20px,4vw,36px)}.queue{background:#ffdf42;display:flex;flex-direction:column;justify-content:space-between}h2{font-size:23px;margin:0 0 16px}.count{font-weight:850;font-size:80px;line-height:1}.people{display:flex;gap:10px;margin:24px 0 0}.people svg{width:42px;fill:currentColor}li{padding:12px 0;display:flex;justify-content:space-between;border-bottom:1px solid #dfd5df;gap:12px}ul{list-style:none;padding:0}button{font:inherit;font-weight:700;cursor:pointer;padding:13px 20px;border-radius:12px;border:2px solid #45125a;background:#45125a;color:white}button:focus-visible{outline:4px solid #c73384;outline-offset:3px}.reset{color:#45125a;background:transparent;margin-top:18px}.actions{margin-top:18px}.actions p{line-height:1.5}footer{margin-top:24px;font-size:14px;color:#68596d}@media(max-width:620px){.grid{grid-template-columns:1fr}.people{margin-top:12px}}
-button:disabled{opacity:.45;cursor:default}.controls{display:flex;gap:10px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:18px 0}.stat{background:#fff;border-left:5px solid #d72480;padding:14px;border-radius:8px}.stat b{display:block;font-size:24px}small{display:block;margin-top:10px}.queue p{font-size:18px}.log{padding-left:22px}.log li{display:list-item}.secondary{background:white;color:#45125a}</style>
-</head>
-<body>
-<header><strong>Tambo+</strong><span>Simulación de tienda</span></header>
-<main><h1>Sin colas en hora punta</h1>
-<div class="grid">
-<section class="panel queue"><h2>Fila única</h2><div><b id="count" class="count"></b> en espera</div><p id="next"></p><button id="arrival">+ Llega un cliente</button></section>
-<section class="panel"><h2>Estado de cajas</h2><ul><li>Caja 1 <b>Abierta</b></li><li>Caja 2 <b id="status"></b></li></ul><p id="notice" aria-live="polite"></p><button id="support"></button></section>
-</div>
-<section class="panel actions"><h2>Atención por turnos</h2><p>Cada ronda simula un minuto. Cada caja abierta llama al siguiente cliente de la fila.</p><button id="round">Simular un minuto de atención</button><p id="call" role="status"></p></section>
-<section class="panel actions"><h2>Resultados de la simulación</h2><div class="stats"><div class="stat">Tiempo simulado<b id="clock"></b></div><div class="stat">Personas atendidas<b id="served"></b></div><div class="stat">Espera promedio<b id="avg"></b></div><div class="stat">Con una sola caja<b id="base"></b></div></div><p id="comparison"></p><small>La comparación usa los mismos clientes y sus horas de llegada. La meta del piloto es reducir la espera en 20 %.</small></section>
-<section class="panel actions"><h2>Actividad reciente</h2><ol class="log" id="log"></ol></section>
-<button class="reset" id="reset">Reiniciar demostración</button><footer>Prototipo académico · Clientes y tiempos simulados</footer></main>
-<script src="app.js"></script></body></html>
+<!doctype html><html lang="es-PE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tambo+ | Control de fila</title><link rel="stylesheet" href="estilo.css"></head><body>
+<header><strong>Tambo<span>+</span></strong><nav aria-label="Vistas"><button data-view="panel">Operación</button><button data-view="publico">Pantalla de clientes</button><button data-view="datos">Resultados</button></nav></header>
+<main><div class="hero"><div><small>SIMULADOR DE TIENDA</small><h1>Sin colas en<br>hora punta<span>.</span></h1></div><div class="art" aria-hidden="true"></div></div>
+<section id="panel"><div class="bar"><h2>Control de fila</h2><label>Escenario <select id="scenario"><option value="4">Hora punta · 4 clientes</option><option value="2">Turno tranquilo · 2 clientes</option><option value="8">Alta demanda · 8 clientes</option></select></label></div>
+<div class="grid"><article><small>FILA ÚNICA</small><div class="number" id="count"></div><b>personas en espera</b><p id="next"></p><div id="tickets"></div><button id="arrival">+ Llega un cliente</button></article>
+<article><small>CAJAS</small><div class="desk">Caja 1 <b>Abierta</b></div><div class="desk">Caja 2 <b id="status"></b></div><p id="notice" aria-live="polite"></p><button id="support"></button></article></div>
+<article><h3>Control de tiempo</h3><p>Una ronda equivale a un minuto simulado. Cada caja abierta llama a una persona.</p><button id="round">Avanzar un minuto</button> <button id="auto" class="soft">Iniciar automático</button><p id="call" role="status"></p></article>
+</section>
+<section id="publico" hidden><h2>Turnos en atención</h2><div class="grid"><article><small>CAJA 1</small><div class="display" id="desk1"></div></article><article><small>CAJA 2</small><div class="display" id="desk2"></div></article></div><article><h3>Próximo turno</h3><div id="upcoming"></div></article></section>
+<section id="datos" hidden><div class="bar"><h2>Resultados del turno</h2><button id="download" class="soft">Descargar CSV</button></div><div class="metrics"><article>Tiempo simulado<b id="clock"></b></article><article>Clientes atendidos<b id="served"></b></article><article>Espera con refuerzo<b id="avg"></b></article><article>Espera con una caja<b id="base"></b></article></div><article><h3>Comparación de esperas</h3><p id="comparison"></p><small>Solo se comparan turnos ya llamados en ambos escenarios. Meta del piloto: reducir la espera en 20 %.</small></article></section>
+<details><summary>Actividad reciente</summary><ol id="log"></ol></details><footer>Prototipo académico · Datos simulados <button id="reset" class="soft">Reiniciar escenario</button></footer></main><script src="app.js"></script></body></html>

@@ -1,5 +1,6 @@
 const el = id => document.getElementById(id);
 let state;
+let timer;
 
 function arrive() {
   const ticket = state.tickets.length + 1;
@@ -19,18 +20,22 @@ function record(message) {
 }
 
 function reset() {
-  state = {minute:0, mode:'closed', queue:[], baseline:[], tickets:[], events:[], call:''};
-  for (let i = 0; i < 4; i++) arrive();
-  record('Inicio con cuatro clientes en espera.');
+  stopAuto();
+  state = {desks:[], minute:0, mode:'closed', queue:[], baseline:[], tickets:[], events:[], call:''};
+  for (let i = 0; i < Number(el('scenario').value); i++) arrive();
+  record('Inicio con ' + state.queue.length + ' clientes en espera.');
   render();
 }
 
 function advance() {
   const calls = [];
+  state.desks = [];
   const capacity = state.mode === 'open' ? 2 : 1;
   for (let desk = 1; desk <= capacity && state.queue.length; desk++) {
     const ticket = state.queue.shift();
     const client = state.tickets[ticket - 1];
+    state.desks[desk - 1] = label(ticket);
+    client.desk = desk;
     client.wait = state.minute - client.arrival;
     calls.push(label(ticket) + ' → caja ' + desk);
   }
@@ -41,6 +46,7 @@ function advance() {
   state.call = calls.join(' · ') || 'Fila vacía en esta ronda.';
   record(state.call);
   state.minute++;
+  if (!state.queue.length && !state.baseline.length) stopAuto();
   render();
 }
 
@@ -49,6 +55,14 @@ function render() {
   const pending = state.mode === 'pending';
   const size = state.queue.length;
   el('count').textContent = size;
+  el('tickets').replaceChildren(...state.queue.slice(0,8).map(ticket => {
+    const chip = document.createElement('span');
+    chip.textContent = label(ticket);
+    return chip;
+  }));
+  el('upcoming').textContent = size ? label(state.queue[0]) : 'Fila vacía';
+  el('desk1').textContent = state.desks[0] || 'Disponible';
+  el('desk2').textContent = open ? state.desks[1] || 'Disponible' : 'Cerrada';
   el('next').textContent = size ? 'Siguiente turno: ' + label(state.queue[0]) : 'Todos los turnos fueron llamados.';
   el('status').textContent = open ? 'Abierta' : pending ? 'Apoyo solicitado' : 'Cerrada';
   el('notice').textContent = open ? 'El refuerzo atiende desde la fila única.' : pending ? 'Colaborador de apoyo: confirma cuando estés en caja.' : size >= 4 ? 'Se alcanzó el umbral de cuatro personas.' : 'El refuerzo se solicita desde cuatro personas en espera.';
@@ -82,4 +96,36 @@ el('support').onclick = () => {
 };
 el('round').onclick = advance;
 el('reset').onclick = reset;
+function stopAuto() {
+  clearInterval(timer);
+  timer = null;
+  el('auto').textContent = 'Iniciar automático';
+}
+el('auto').onclick = () => {
+  if (timer) return stopAuto();
+  if (!state.queue.length && !state.baseline.length) return;
+  timer = setInterval(advance, 1500);
+  el('auto').textContent = 'Pausar automático';
+};
+el('scenario').onchange = reset;
+el('download').onclick = () => {
+  const rows = [['Turno','Minuto de llegada','Caja','Espera simulada (min)','Espera con una caja (min)'],
+    ...state.tickets.map(c => [label(c.ticket),c.arrival,c.desk ?? '',c.wait ?? '',c.reference ?? ''])];
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map(r => r.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'tambo-turnos.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+};
+const tabs = document.querySelectorAll('[data-view]');
+function showView(view) {
+  for (const tab of tabs) {
+    const selected = tab.dataset.view === view;
+    el(tab.dataset.view).hidden = !selected;
+    tab.setAttribute('aria-pressed', String(selected));
+  }
+}
+for (const tab of tabs) tab.onclick = () => showView(tab.dataset.view);
+showView('panel');
 reset();
